@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json.schemastore.org/package",
+  "name": "natours",
+  "version": "1.0.0",
+  "description": "Learning NodeJS, express and mongoDB",
+  "author": "Athuman Rajab",
+  "type": "commonjs",
+  "main": "app.js",
+  "scripts": {
+    "start-dev": "nodemon server.js",
+    "start-prod": "NODE_ENV=production nodemon server.js"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "morgan": "^1.12.1"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.1",
+    "eslint-config-airbnb": "^19.0.4",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-node": "^11.1.0",
+    "eslint-plugin-prettier": "^5.5.7",
+    "eslint-plugin-react": "^7.37.5",
+    "prettier": "^3.10.1"
+  }
+}
