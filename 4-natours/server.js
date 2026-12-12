@@ -1,6 +1,5 @@
 const dotenv = require('dotenv');
 const mongoose = require('mongoose');
-const app = require('./app');
 
 // Environment variables are global variables that are used to define the enviroment in which the node app is running
 // console.log(app.get('env')); //By default NodeJS set the enviroment variable to 'development' environment, the env is actually set by express
@@ -10,6 +9,7 @@ const app = require('./app');
 
 // inorder to use the dotenv so as it can read our config.env file and save those variable into environment variable , we do as follow
 dotenv.config({ path: './config.env' });
+const app = require('./app');
 
 // replace the <db_username> and <db_password> in config.env file with the database username and password
 const DB = process.env.DATABASE.replace(

@@ -6,6 +6,10 @@ const userRouter = require('./routes/userRoutes');
 
 const app = express();
 
+// Configure Express to parse nested query parameters using bracket notation,
+// e.g. duration[gte]=5 becomes { duration: { gte: '5' } }.
+app.set('query parser', 'extended');
+
 // NOTE: MIDDLEWARE
 // Using the enviromental varible so as the morgan middleware would only work(logging) when we're working in development varible
 if (process.env.NODE_ENV === 'development') {

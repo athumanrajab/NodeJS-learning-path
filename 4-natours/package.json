@@ -26,5 +26,8 @@
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-react": "^7.37.5",
     "prettier": "^3.10.1"
+  },
+  "engines": {
+    "node": ">= 24.0.0"
   }
 }
