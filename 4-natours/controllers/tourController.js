@@ -1,4 +1,5 @@
 const Tour = require('../models/tourModel');
+const APIFeatures = require('../utils/apiFeatures');
 
 // // TODO: API aliases to implement for quick access
 // exports.getEasyTour = (req, res, next) => {
@@ -14,84 +15,13 @@ const Tour = require('../models/tourModel');
 // TODO: Implementing GET all tours functionality
 exports.getAllTours = async (req, res) => {
   try {
-    // NOTE: Basic Filtering
-
-    // Create a shallow copy of req.query so we can separate filtering conditions
-    // from other query parameters used for sorting, pagination, and field limiting.
-    const queryObj = { ...req.query };
-
-    // These parameters are not filtering conditions, so exclude them from queryObj.
-    const excludedFields = ['page', 'sort', 'limit', 'fields'];
-
-    // Loop through excludedFields and delete each corresponding property from queryObj.
-    excludedFields.forEach((field) => delete queryObj[field]);
-
-    // NOTE: Advanced Filtering
-
-    // Convert queryObj into a JSON string so we can modify the comparison operators.
-    let queryString = JSON.stringify(queryObj);
-
-    // Replace comparison operators with their corresponding MongoDB operators.
-    // For example, gte becomes $gte, gt becomes $gt, lte becomes $lte, and lt becomes $lt.
-    queryString = queryString.replace(
-      /\b(gte|gt|lte|lt)\b/,
-      (match) => `$${match}`,
-    );
-
-    // Convert the modified JSON string back into a JavaScript object.
-    const finalQuery = JSON.parse(queryString);
-
-    // NOTE: Execute the Query
-
-    // Build the Mongoose query using the filtering conditions.
-    // This returns a Mongoose Query object that can be further modified
-    // with sorting, field selection, and pagination before execution.
-    let query = Tour.find(finalQuery);
-
-    // NOTE: Sorting
-    // Check whether the client has provided a sorting parameter.
-    // if (req.query.sort) {
-    //   // Convert comma-separated sorting fields into a space-separated string.
-    //   // Example: price,rating becomes price rating.
-    //   const sortBy = req.query.sort.split(',').join(' ');
-
-    //   // Apply the requested sorting order to the Mongoose query.
-    //   // A minus sign (-) indicates descending order.
-    //   query = query.sort(sortBy);
-    // } else {
-    //   // Adding a default sorting incase a user did not specify sorting
-    //   query = query.sort('-createdAt'); // A minus sign (-) indicates descending order (the newest appear first)
-    // }
-
-    // NOTE: Field Limiting
-    // Check whether the client has requested specific fields in the response.
-    if (req.query.fields) {
-      // Convert comma-separated field names into a space-separated string.
-      // Example: name,duration,price becomes name duration price.
-      const fields = req.query.fields.split(',').join(' ');
-
-      // Select only the fields requested by the client.
-      query = query.select(fields);
-    } else {
-      // If no specific fields are requested, return all fields except __v.
-      // The minus sign (-) indicates that the specified field should be excluded.
-      query = query.select('-__v');
-    }
-
-    // NOTE: Pagination
-    const page = req.query.page * 1 || 1; //set a default page to 1 if it's not specified
-    const limit = req.query.limit * 1 || 100;
-    const skipResult = (page - 1) * limit;
-
-    query = query.skip(skipResult).limit(limit);
-
-    if (req.query.page) {
-      const numTours = await Tour.countDocuments();
-      if (skipResult >= numTours) throw new Error('This page does not exist');
-    }
-
     // NOTE: Execute the query and wait for the matching tour documents.
-    const tours = await query;
+    const features = new APIFeatures(Tour.find(), req.query)
+      .filter()
+      .sort()
+      .limitFields()
+      .paginate();
+    const tours = await features.query;
 
     // Sending back the response to the client in json, but also format it using jsend specification
     res.status(200).json({
@@ -182,6 +112,94 @@ exports.deleteTour = async (req, res) => {
     res.status(404).json({
       status: 'fail',
       message: error,
+    });
+  }
+};
+
+// TODO: Aggregation
+exports.getTourStats = async (req, res) => {
+  try {
+    const stats = await Tour.aggregate([
+      {
+        $match: { ratingsAverage: { $gte: 4.5 } },
+      },
+      {
+        $group: {
+          _id: { $toUpper: '$difficulty' },
+          numTours: { $sum: 1 },
+          numRatings: { $sum: '$ratingsQuantity' },
+          avgRating: { $avg: '$ratingsAverage' },
+          avgPrice: { $avg: '$price' },
+          minPrice: { $min: '$price' },
+          maxPrice: { $max: '$price' },
+        },
+      },
+      {
+        $sort: { avgPrice: 1 },
+      },
+    ]);
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        stats,
+      },
+    });
+  } catch (error) {
+    res.status(404).json({
+      status: 'fail',
+      message: error,
+    });
+  }
+};
+
+exports.getMonthlyPlan = async (req, res) => {
+  try {
+    const year = +req.params.year;
+
+    const plan = await Tour.aggregate([
+      {
+        $unwind: '$startDates', // Deconstruct the startDates array so each start date creates a separate tour document
+      },
+      {
+        $match: {
+          startDates: {
+            $gte: new Date(`${year}-01-01`), // Filter documents to only include tours starting within the requested year
+            $lte: new Date(`${year}-12-31`),
+          },
+        },
+      },
+      {
+        $group: {
+          _id: { $month: '$startDates' }, // Group tours by start month and count how many tours start in each month
+          numTourStarts: { $sum: 1 },
+          tours: { $push: '$name' },
+        },
+      },
+      {
+        $addFields: { month: '$_id' }, // Add a readable 'month' field using the month number stored in _id
+      },
+      {
+        $project: {
+          _id: 0, // Hide the _id field from the final output (0 = exclude, 1 = include)
+        },
+      },
+      {
+        $sort: { numTourStarts: -1 }, // Sort months by number of tour starts in descending order (busiest first)
+      },
+    ]);
+
+    res.status(200).json({
+      status: 'success',
+      result: plan.length,
+      data: {
+        plan,
+      },
+    });
+  } catch (err) {
+    res.status(404).json({
+      status: 'fail',
+      message: err,
     });
   }
 };
