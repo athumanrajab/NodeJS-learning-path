@@ -138,9 +138,9 @@ tourSchema.pre(/^find/, function () {
 
 // Post-find hook: receives matched documents and logs total query execution time
 // (Must use regular 'function' instead of arrow function so 'this' stays bound)
-tourSchema.post(/^find/, function (docs) {
-  console.log(`The query took ${Date.now() - this.start} milliseconds`);
-});
+// tourSchema.post(/^find/, function (docs) {
+//   console.log(`The query took ${Date.now() - this.start} milliseconds`);
+// });
 
 // ----------------------------------------------------------------------------
 // NOTE: 3. AGGREGATION MIDDLEWARE

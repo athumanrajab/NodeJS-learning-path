@@ -29,6 +29,14 @@ const handleValidationErrorDB = (err) => {
   return new AppError(message, 400);
 };
 
+// Handle invalid/tampered JWT signature errors (JsonWebTokenError)
+const handleJWTError = () =>
+  new AppError('Invalid token! Please log in again.', 401);
+
+// Handle expired JWT errors (TokenExpiredError)
+const handleJWTExpiredError = () =>
+  new AppError('Your token has expired! Please log in again.', 401);
+
 // ----------------------------------------------------------------------------
 // ENVIRONMENT-SPECIFIC ERROR SENDERS
 // ----------------------------------------------------------------------------
@@ -89,6 +97,10 @@ const globalError = function (err, req, res, next) {
     if (error.code === 11000) error = handleDuplicateFieldsDB(error); // Duplicate value on a unique field (e.g., tour name)
     if (error.name === 'ValidationError')
       error = handleValidationErrorDB(error); // Schema validation rule failed (e.g., invalid difficulty)
+
+    // Transform JWT verification failures into clean operational 401 Unauthorized errors
+    if (error.name === 'JsonWebTokenError') error = handleJWTError(); // Invalid signature or malformed token
+    if (error.name === 'TokenExpiredError') error = handleJWTExpiredError(); // Token has passed its expiresIn timestamp
 
     sendErrorProd(error, res);
   }
