@@ -1,8 +1,10 @@
+const crypto = require('crypto');
 const { promisify } = require('util');
 const jwt = require('jsonwebtoken');
 const User = require('../models/userModel');
 const catchAsyncError = require('../utils/catchAsyncError');
 const AppError = require('../utils/appError');
+const sendEmail = require('../utils/email');
 
 // ----------------------------------------------------------------------------
 // HELPER: signToken
@@ -27,9 +29,10 @@ exports.signup = catchAsyncError(async (req, res, next) => {
   const newUser = await User.create({
     name: req.body.name,
     email: req.body.email,
+    role: req.body.role,
     password: req.body.password,
     passwordConfirm: req.body.passwordConfirm,
-    passwordChangedAt: req.body.passwordChangedAt, //FIXME: Should be removed later, i only include it for testing purpose
+    // passwordChangedAt: req.body.passwordChangedAt, //FIXME: Should be removed later, i only include it for testing purpose
   });
 
   // Sign a JWT for the newly created user so they are logged in immediately
@@ -128,4 +131,133 @@ exports.protect = catchAsyncError(async (req, res, next) => {
   // Grant access to the protected route and attach the authenticated user to req for downstream middlewares
   req.user = currentUser;
   next();
+});
+
+// ============================================================================
+// ROLE-BASED AUTHORIZATION MIDDLEWARE (restrictTo)
+// Wrapper function that accepts allowed roles as rest parameters (e.g., 'admin', 'lead-guide')
+// and returns the actual Express middleware function (using JavaScript closure so the
+// inner middleware retains access to the 'roles' array).
+// Must ALWAYS run AFTER authController.protect so req.user is already populated.
+// ============================================================================
+exports.restrictTo =
+  (...roles) =>
+  (req, res, next) => {
+    // Check if the logged-in user's role is included in the permitted roles array
+    if (!roles.includes(req.user.role)) {
+      // 403 Forbidden: user is authenticated (logged in), but lacks permission for this route
+      return next(
+        new AppError('You do not have permission to perform this action', 403),
+      );
+    }
+
+    // Role is authorized — proceed to the next middleware or route controller
+    next();
+  };
+
+// ============================================================================
+// FORGOT PASSWORD CONTROLLER
+// Generates a temporary password reset token for a registered email address,
+// saves its SHA-256 hash + expiration to MongoDB, and emails the plain-text
+// reset URL to the user. If email delivery fails, rolls back the saved token.
+// ============================================================================
+exports.forgotPassword = catchAsyncError(async (req, res, next) => {
+  // Ensure the client actually provided an email in the request body
+  if (!req.body.email) {
+    return next(new AppError('Please provide your email address!', 400));
+  }
+
+  // 1. Find the user based on the posted email address
+  const user = await User.findOne({ email: req.body.email });
+
+  if (!user) {
+    return next(new AppError('There is no user with that email address!', 404));
+  }
+
+  // 2. Generate the random reset token (attaches hashed token & expiry onto the user document)
+  const resetToken = user.createPasswordResetToken();
+
+  // Save the updated user document to MongoDB, skipping schema validators
+  // (since required fields like passwordConfirm aren't being submitted right now)
+  await user.save({ validateBeforeSave: false });
+
+  // 3. Build the full reset URL and send it to the user's email
+  const resetURL = `${req.protocol}://${req.get('host')}/api/v1/users/resetPassword/${resetToken}`;
+
+  const message = `We received a request to reset your password. To create a new password, submit a PATCH request with your new password and passwordConfirm to: ${resetURL}.\nIf you didn't request a password reset, please ignore this email. Your password will remain unchanged.`;
+
+  try {
+    // Attempt to send the password reset email via Nodemailer
+    await sendEmail({
+      email: user.email,
+      subject: 'Your password reset token (valid for 10 minutes)',
+      message,
+    });
+
+    res.status(200).json({
+      status: 'success',
+      message: 'Token sent to email!',
+    });
+  } catch (err) {
+    // Rollback: clear the reset token and expiration if sending the email failed
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    await user.save({ validateBeforeSave: false }); // Persist the cleared fields back to MongoDB
+
+    // Pass 500 inside AppError (not as a second argument to next())
+    return next(
+      new AppError(
+        'There was an error sending the email. Try again later!',
+        500,
+      ),
+    );
+  }
+});
+
+// ============================================================================
+// RESET PASSWORD CONTROLLER
+// Validates the plain-text reset token from the URL parameter by hashing it with
+// SHA-256 and matching it against the database (ensuring it hasn't expired),
+// updates the user's password, clears the reset fields, and logs the user in
+// with a fresh JWT.
+// ============================================================================
+exports.resetPassword = catchAsyncError(async (req, res, next) => {
+  // 1. Hash the incoming URL token with SHA-256 so we can compare it against the
+  // hashed passwordResetToken stored in MongoDB
+  const hashedToken = crypto
+    .createHash('sha256')
+    .update(req.params.token)
+    .digest('hex');
+
+  // Find a user with a matching reset token whose expiration timestamp is still in the future ($gt: Date.now())
+  const user = await User.findOne({
+    passwordResetToken: hashedToken,
+    passwordResetExpires: { $gt: Date.now() },
+  });
+
+  // 2. If no user matches or the 10-minute window has passed, reject with 400 Bad Request
+  // (Make sure 400 is passed INSIDE new AppError(..., 400), not as a second argument to next())
+  if (!user) {
+    return next(new AppError('Token is invalid or has expired', 400));
+  }
+
+  // Set the new password and clear the single-use reset token fields
+  user.password = req.body.password;
+  user.passwordConfirm = req.body.passwordConfirm;
+  user.passwordResetToken = undefined;
+  user.passwordResetExpires = undefined;
+
+  // Save the document (runs schema validation on passwordConfirm AND triggers our two pre('save')
+  // hooks to hash the new password with bcrypt and update passwordChangedAt automatically)
+  await user.save();
+
+  // 3. Update passwordChangedAt property for the user
+  // (Handled automatically by the pre('save') middleware in userModel.js whenever 'password' is modified)
+
+  // 4. Log the user in immediately by signing and sending a fresh JWT
+  const token = signToken(user._id);
+  res.status(200).json({
+    status: 'success',
+    token,
+  });
 });

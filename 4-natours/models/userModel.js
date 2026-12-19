@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const validator = require('validator');
 const bcrypt = require('bcryptjs');
@@ -17,6 +18,11 @@ const userSchema = new mongoose.Schema({
   photo: {
     type: String,
   },
+  role: {
+    type: String,
+    enum: ['user', 'guide', 'lead-guide', 'admin'],
+    default: 'user',
+  },
   password: {
     type: String,
     required: [true, 'Please provide a password'],
@@ -35,6 +41,8 @@ const userSchema = new mongoose.Schema({
     },
   },
   passwordChangedAt: Date,
+  passwordResetToken: String,
+  passwordResetExpires: Date,
 });
 
 // ============================================================================
@@ -52,6 +60,22 @@ userSchema.pre('save', async function () {
 
   // Clear passwordConfirm after validation succeeds so it is not persisted to MongoDB
   this.passwordConfirm = undefined;
+});
+
+// ============================================================================
+// PASSWORD CHANGE TIMESTAMP MIDDLEWARE (Pre-Save Document Hook)
+// Automatically updates passwordChangedAt whenever an existing user modifies
+// their password (e.g., via resetPassword or updatePassword).
+// Note: Mongoose 9 no longer uses next() in middleware — returning early exits cleanly.
+// ============================================================================
+userSchema.pre('save', function () {
+  // Skip if password was NOT modified, OR if this is a brand-new user signing up (this.isNew)
+  if (!this.isModified('password') || this.isNew) return;
+
+  // Subtract 1 second (1000 ms) so passwordChangedAt is guaranteed to be slightly
+  // earlier than the new JWT's 'iat' timestamp (preventing race conditions where
+  // saving to MongoDB finishes slightly after jwt.sign() runs)
+  this.passwordChangedAt = Date.now() - 1000;
 });
 
 // ============================================================================
@@ -95,6 +119,33 @@ userSchema.methods.changePasswordAfter = function (JWTTimestamp) {
 
   // False means the password was NOT changed after the token was issued
   return false;
+};
+
+// ============================================================================
+// INSTANCE METHOD: createPasswordResetToken
+// Generates a temporary, single-use random token for resetting a forgotten password.
+// Security best practice:
+//   - Sends the plain-text token to the user's email
+//   - Stores ONLY the SHA-256 hashed version in MongoDB (just like passwords)
+//     so an attacker with database read access cannot hijack accounts
+//   - Sets a 10-minute expiration window
+// ============================================================================
+userSchema.methods.createPasswordResetToken = function () {
+  // 1. Generate a cryptographically strong 32-byte random string (64 hex characters)
+  const resetToken = crypto.randomBytes(32).toString('hex');
+
+  // 2. Hash the token with SHA-256 and store it on the user document in MongoDB
+  // (Uses fast SHA-256 instead of bcrypt because a 32-byte random token cannot be brute-forced)
+  this.passwordResetToken = crypto
+    .createHash('sha256')
+    .update(resetToken)
+    .digest('hex');
+
+  // 3. Set token expiration to 10 minutes from now (10 min * 60 sec * 1000 ms)
+  this.passwordResetExpires = Date.now() + 10 * 60 * 1000;
+
+  // 4. Return the unencrypted plain-text token so it can be emailed to the user
+  return resetToken;
 };
 
 const User = mongoose.model('User', userSchema);
