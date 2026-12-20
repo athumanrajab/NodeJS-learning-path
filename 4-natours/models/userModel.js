@@ -43,10 +43,15 @@ const userSchema = new mongoose.Schema({
   passwordChangedAt: Date,
   passwordResetToken: String,
   passwordResetExpires: Date,
+  active: {
+    type: Boolean,
+    default: true,
+    select: false,
+  },
 });
 
 // ============================================================================
-// PASSWORD ENCRYPTION MIDDLEWARE (Pre-Save Document Hook)
+// TODO: PASSWORD ENCRYPTION MIDDLEWARE (Pre-Save Document Hook)
 // Runs automatically between receiving the user data and saving it to MongoDB.
 // Hashes plain-text passwords using bcryptjs before persistence and removes
 // passwordConfirm so it is only used for validation and never stored in the DB.
@@ -63,7 +68,7 @@ userSchema.pre('save', async function () {
 });
 
 // ============================================================================
-// PASSWORD CHANGE TIMESTAMP MIDDLEWARE (Pre-Save Document Hook)
+// TODO: PASSWORD CHANGE TIMESTAMP MIDDLEWARE (Pre-Save Document Hook)
 // Automatically updates passwordChangedAt whenever an existing user modifies
 // their password (e.g., via resetPassword or updatePassword).
 // Note: Mongoose 9 no longer uses next() in middleware — returning early exits cleanly.
@@ -79,7 +84,20 @@ userSchema.pre('save', function () {
 });
 
 // ============================================================================
-// INSTANCE METHOD: correctPassword
+// TODO: QUERY MIDDLEWARE: Filter Out Inactive Users
+// Runs automatically before any query starting with 'find' (find, findOne,
+// findById, findOneAndUpdate, findOneAndDelete, etc.).
+// Ensures soft-deleted accounts (active: false) are excluded from all queries.
+// ============================================================================
+userSchema.pre(/^find/, function () {
+  // 'this' points to the current Mongoose Query object.
+  // Use { $ne: false } instead of true so older users without an explicit 'active'
+  // field in MongoDB are still returned.
+  this.find({ active: mongoose.trusted({ $ne: false }) });
+});
+
+// ============================================================================
+// TODO: INSTANCE METHOD: correctPassword
 // Instance methods are attached to schema.methods and become available on every
 // individual document returned from the User collection (e.g., user.correctPassword()).
 // Compares the plain-text login password against the hashed password stored in MongoDB.
@@ -96,7 +114,7 @@ userSchema.methods.correctPassword = async function (
 };
 
 // ============================================================================
-// INSTANCE METHOD: changePasswordAfter
+// TODO: INSTANCE METHOD: changePasswordAfter
 // Checks whether the user changed their password AFTER a specific JWT was issued.
 // Used inside the protect() middleware to invalidate older tokens if a password
 // was reset or compromised.
@@ -122,7 +140,7 @@ userSchema.methods.changePasswordAfter = function (JWTTimestamp) {
 };
 
 // ============================================================================
-// INSTANCE METHOD: createPasswordResetToken
+// TODO: INSTANCE METHOD: createPasswordResetToken
 // Generates a temporary, single-use random token for resetting a forgotten password.
 // Security best practice:
 //   - Sends the plain-text token to the user's email

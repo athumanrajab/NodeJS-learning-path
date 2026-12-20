@@ -14,17 +14,27 @@ const AppError = require('../utils/appError');
 //   next();
 // };
 
-// TODO: Implementing GET all tours functionality
+// ============================================================================
+// TODO: GET ALL TOURS CONTROLLER
+// Retrieves all matching tour documents using APIFeatures (filtering, sorting,
+// field limiting, and pagination).
+// Uses req.validatedQuery (populated by validateTourQuery Zod middleware)
+// instead of raw req.query so only strictly validated, type-safe parameters
+// reach MongoDB.
+// ============================================================================
 exports.getAllTours = catchAsyncError(async (req, res, next) => {
-  // NOTE: Execute the query and wait for the matching tour documents.
-  const features = new APIFeatures(Tour.find(), req.query)
+  // Build the Mongoose query chain using the Zod-validated query object
+  // (Fallback to req.query if a route ever runs without validateTourQuery)
+  const features = new APIFeatures(Tour.find(), req.validatedQuery || req.query)
     .filter()
     .sort()
     .limitFields()
     .paginate();
+
+  // Execute the final built query against MongoDB
   const tours = await features.query;
 
-  // Sending back the response to the client in json, but also format it using jsend specification
+  // Send HTTP 200 (OK) response formatted according to the JSend specification
   res.status(200).json({
     status: 'success',
     requestedAt: req.requestTime,

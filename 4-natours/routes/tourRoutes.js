@@ -1,6 +1,7 @@
 const express = require('express');
 const tourController = require('../controllers/tourController');
 const authController = require('../controllers/authController');
+const validateTourQuery = require('../utils/validateTourQuery');
 
 const router = express.Router();
 
@@ -17,7 +18,7 @@ router.route('/monthly-plan/:year').get(tourController.getMonthlyPlan);
 
 router
   .route('/')
-  .get(authController.protect, tourController.getAllTours)
+  .get(authController.protect, validateTourQuery, tourController.getAllTours)
   .post(tourController.createTour);
 
 router

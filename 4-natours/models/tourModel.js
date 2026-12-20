@@ -133,7 +133,7 @@ tourSchema.post('save', function (doc) {
 // Pre-find hook: records query start time and filters out secret tours
 tourSchema.pre(/^find/, function () {
   this.start = Date.now();
-  this.find({ secretTour: { $ne: true } });
+  this.find({ secretTour: mongoose.trusted({ $ne: true }) });
 });
 
 // Post-find hook: receives matched documents and logs total query execution time
