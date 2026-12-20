@@ -8,6 +8,7 @@ const AppError = require('./utils/appError');
 const globalError = require('./controllers/errorController');
 const tourRouter = require('./routes/tourRoutes');
 const userRouter = require('./routes/userRoutes');
+const reviewRouter = require('./routes/reviewRoute');
 
 const app = express();
 
@@ -87,6 +88,7 @@ app.use((req, res, next) => {
 // Mount sub-routers onto their base resource URLs
 app.use('/api/v1/tours', tourRouter);
 app.use('/api/v1/users', userRouter);
+app.use('/api/v1/reviews', reviewRouter);
 
 // ============================================================================
 // ERROR HANDLING MIDDLEWARE

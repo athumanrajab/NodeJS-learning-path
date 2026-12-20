@@ -32,9 +32,7 @@ mongoose
   .catch((err) => console.log(`DB connection fail: ${err}`));
 
 // NOTE: Read the json file
-const tours = JSON.parse(
-  fs.readFileSync(`${__dirname}/tours-simple.json`, 'utf-8'),
-);
+const tours = JSON.parse(fs.readFileSync(`${__dirname}/tours.json`, 'utf-8'));
 
 // NOTE: Import data into the DB
 // Tour.create(tours) inserts multiple tour documents into the database.

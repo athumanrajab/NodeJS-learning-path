@@ -1,6 +1,5 @@
 const mongoose = require('mongoose');
 const slugify = require('slugify');
-// const validator = require('validator');
 
 // Creating a simple SCHEMA
 const tourSchema = new mongoose.Schema(
@@ -82,6 +81,58 @@ const tourSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    startLocation: {
+      // Stores the tour's starting location using GeoJSON format.
+      // MongoDB requires at least a `type` and `coordinates` field
+      // to represent a GeoJSON geometry object.
+      type: {
+        type: String,
+        default: 'Point', // Specifies the GeoJSON geometry type as a Point (a single geographic location).
+        enum: ['Point'],
+      },
+      // Coordinates must follow the [longitude, latitude] order.
+      coordinates: [Number],
+      // Human-readable address of the starting location.
+      address: String,
+      // Additional description of the starting location.
+      description: String,
+    },
+    locations: [
+      {
+        // Embedded documents: each location is stored directly inside the Tour document
+        // as an array element, rather than being stored in a separate MongoDB collection.
+        // Stores each tour stop using GeoJSON format.
+        // MongoDB requires the `type` and `coordinates` fields
+        // to represent a GeoJSON geometry object.
+        type: {
+          type: String,
+          // Specifies the geometry type as a single geographic point.
+          default: 'Point',
+          enum: ['Point'],
+        },
+        // Stores coordinates in [longitude, latitude] order.
+        coordinates: [Number],
+        // Human-readable address of this tour stop.
+        address: String,
+        // Additional description of the starting location.
+        description: String,
+        // Indicates which day of the tour participants will visit this location.
+        day: Number,
+      },
+    ],
+    // ============================================================================
+    // CHILD REFERENCING: Tour Guides
+    // Stores an array of MongoDB ObjectIds referencing documents in the 'User'
+    // collection rather than embedding full user objects inside the Tour document.
+    // Using ref: 'User' tells Mongoose which model to query when we call .populate('guides')
+    // so we can dynamically fetch full guide details at query time without duplicating data.
+    // ============================================================================
+    guides: [
+      {
+        type: mongoose.Schema.ObjectId, // Expects valid MongoDB ObjectId values
+        ref: 'User', // Links each ObjectId to the 'User' model for .populate()
+      },
+    ],
   },
   {
     toJSON: { virtuals: true }, // Include virtual properties when the document is converted to JSON (e.g., API responses)
@@ -111,17 +162,28 @@ tourSchema.pre('save', function () {
   this.slug = slugify(this.name, { lower: true });
 });
 
-/*
-// Multiple hooks can be chained on the same event:
-tourSchema.pre('save', function () {
-  console.log('Will save the document...');
-});
-
-// Post-save hook: runs after saving completes; receives the saved document
-tourSchema.post('save', function (doc) {
-  console.log(doc);
-});
-*/
+// ============================================================================
+// TODO: PRE-SAVE MIDDLEWARE: Populate Tour Guides (Embedding)
+// Retrieves the complete User documents for the guide IDs stored in the Tour.
+// Promise.all() executes all findById() queries concurrently and waits for all
+// queries to resolve before replacing the guide IDs with User documents.
+//
+// DOWNSIDE OF EMBEDDING GUIDES:
+// Embedding complete User documents inside Tour documents duplicates user data.
+// If a guide changes their name, email, or role (e.g., from 'guide' to
+// 'lead-guide'), we would need to update that information in every Tour document
+// where the guide is embedded. This creates extra database operations and makes
+// maintaining data consistency more difficult.
+//
+// Referencing guides by their IDs avoids this duplication because we can retrieve
+// their latest User information whenever needed.
+// ============================================================================
+// tourSchema.pre('save', async function () {
+//   const guidesResults = await Promise.all(
+//     this.guides.map((guideId) => User.findById(guideId)),
+//   );
+//   this.guides = guidesResults;
+// });
 
 // ----------------------------------------------------------------------------
 // NOTE: 2. QUERY MIDDLEWARE
@@ -131,9 +193,25 @@ tourSchema.post('save', function (doc) {
 // ----------------------------------------------------------------------------
 
 // Pre-find hook: records query start time and filters out secret tours
+// tourSchema.pre(/^find/, function () {
+//   this.start = Date.now();
+//   this.find({ secretTour: mongoose.trusted({ $ne: true }) });
+// });
+
+// ============================================================================
+// TODO: QUERY MIDDLEWARE: Populate Tour Guides
+// Runs automatically before any query starting with 'find' (find, findOne,
+// findById, findOneAndUpdate, etc.).
+// Replaces the array of User ObjectIds in 'guides' with the actual referenced
+// User documents from the 'users' collection at query time (without duplicating
+// user data inside the Tour document in MongoDB).
+// ============================================================================
 tourSchema.pre(/^find/, function () {
-  this.start = Date.now();
-  this.find({ secretTour: mongoose.trusted({ $ne: true }) });
+  // 'this' points to the current Mongoose Query object
+  this.populate({
+    path: 'guides', // Field name in tourSchema containing User ObjectIds
+    select: '-__v -passwordChangedAt', // Exclude internal/sensitive fields from populated guide objects
+  });
 });
 
 // Post-find hook: receives matched documents and logs total query execution time
