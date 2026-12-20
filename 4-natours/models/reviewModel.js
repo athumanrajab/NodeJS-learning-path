@@ -48,13 +48,23 @@ const reviewSchema = new mongoose.Schema(
   },
 );
 
+// ============================================================================
+// TODO: QUERY MIDDLEWARE: Populate Tour & User References
+// Runs automatically before any query starting with 'find' (find, findOne,
+// findById, etc.).
+// Chains two .populate() calls to replace the parent ObjectIds ('tour' and
+// 'user') with only the specific fields needed for displaying a review
+// (tour 'name', and user 'name' + 'photo'—preventing sensitive data leaks
+// like email or role).
+// ============================================================================
 reviewSchema.pre(/^find/, function () {
+  // 'this' points to the current Mongoose Query object
   this.populate({
-    path: 'tour',
-    select: 'name',
+    path: 'tour', // Field in reviewSchema referencing the 'Tour' model
+    select: 'name', // Only include the tour's name (and _id by default)
   }).populate({
-    path: 'user',
-    select: 'name photo',
+    path: 'user', // Field in reviewSchema referencing the 'User' model
+    select: 'name photo', // Only include the author's name and profile photo
   });
 });
 
