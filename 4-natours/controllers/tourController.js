@@ -47,10 +47,8 @@ exports.getAllTours = catchAsyncError(async (req, res, next) => {
 
 // TODO: Implementing GET tour by id functionality
 exports.getTour = catchAsyncError(async (req, res, next) => {
-  const tour = await Tour.findById(req.params.id).populate({
-    path: 'guides',
-    select: '-__v ',
-  });
+  // Fetch tour by ID and attach matching Review docs via the virtual 'reviews' field
+  const tour = await Tour.findById(req.params.id).populate('reviews');
 
   if (!tour) {
     return next(new AppError('No tour found with that ID', 404));

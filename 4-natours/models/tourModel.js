@@ -140,9 +140,17 @@ const tourSchema = new mongoose.Schema(
   },
 );
 
-// NOTE: Virtual property: calculates tour duration in weeks without saving it to MongoDB
-tourSchema.virtual('durationWeeks').get(function () {
-  return this.duration / 7; //The this keyworld points to the current document
+// ============================================================================
+// NOTE: Virtual property:
+// TODO: VIRTUAL POPULATE
+// ============================================================================
+// Connects Tour (parent) to Review (child) without storing an array of
+// review ObjectIds on the Tour document (prevents unbounded array growth).
+// It is not stored in database
+tourSchema.virtual('reviews', {
+  ref: 'Review', // Name of the Mongoose model to query
+  foreignField: 'tour', // Field name in ReviewModel that stores the Tour's ID
+  localField: '_id', // Field name in TourModel that matches foreignField
 });
 
 // ============================================================================

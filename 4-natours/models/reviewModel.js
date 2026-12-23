@@ -58,11 +58,20 @@ const reviewSchema = new mongoose.Schema(
 // like email or role).
 // ============================================================================
 reviewSchema.pre(/^find/, function () {
+  // NOTE: This populate both tour and user
+  // 'this' points to the current Mongoose Query object
+  // this.populate({
+  //   path: 'tour', // Field in reviewSchema referencing the 'Tour' model
+  //   select: 'name', // Only include the tour's name (and _id by default)
+  // }).populate({
+  //   path: 'user', // Field in reviewSchema referencing the 'User' model
+  //   select: 'name photo', // Only include the author's name and profile photo
+  // });
+
+  // NOTE: This populate only user
+  // When we query for a get tour by id, we dont want to show(populate) the tour again inside the review array, we only want the review array to have id,review,rating,tour with id only,user detail who created the review and the createdAt
   // 'this' points to the current Mongoose Query object
   this.populate({
-    path: 'tour', // Field in reviewSchema referencing the 'Tour' model
-    select: 'name', // Only include the tour's name (and _id by default)
-  }).populate({
     path: 'user', // Field in reviewSchema referencing the 'User' model
     select: 'name photo', // Only include the author's name and profile photo
   });

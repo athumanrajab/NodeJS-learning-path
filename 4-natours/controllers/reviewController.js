@@ -28,6 +28,10 @@ exports.getAllReviews = catchAsyncError(async (req, res, next) => {
 // (which includes review text, rating, tour ID, and user ID).
 // ============================================================================
 exports.createReview = catchAsyncError(async (req, res, next) => {
+  // Allow nested routes
+  if (!req.body.tour) req.body.tour = req.params.tourId;
+  if (!req.body.user) req.body.user = req.user.id;
+
   // Create and validate the new Review document against reviewSchema
   const newReview = await Review.create(req.body);
 

@@ -6,16 +6,33 @@ const authController = require('../controllers/authController');
 // REVIEW ROUTER (/api/v1/reviews)
 // Defines endpoints for reading and creating tour reviews.
 // ============================================================================
-const router = express.Router();
 
+// ============================================================================
+// TODO: EXPRESS ROUTER CONFIGURATION (Nested Route Parameter Merging)
+// ============================================================================
+// By default, Express routers only have access to URL parameters defined on
+// their own routes (e.g., '/:id').
+// Setting `{ mergeParams: true }` allows reviewRouter to inherit `req.params.tourId`
+// from the parent router (`router.use('/:tourId/reviews', reviewRouter);`),
+// letting the same '/' route handle both:
+//   - GET / POST /api/v1/reviews                 (req.params.tourId is undefined)
+//   - GET / POST /api/v1/tours/:tourId/reviews   (req.params.tourId is populated)
+const router = express.Router({ mergeParams: true });
+
+// ============================================================================
+// TODO: REVIEW ROUTES (Handles Both Standalone & Nested Tour Review Endpoints)
+// ============================================================================
+// Thanks to `mergeParams: true`, '/' matches two distinct entry points:
+//   1. /api/v1/reviews                 -> req.params.tourId is undefined
+//   2. /api/v1/tours/:tourId/reviews   -> req.params.tourId is populated
 router
   .route('/')
-  // Public route: anyone can view all reviews
+  // Public route: returns all reviews (or only reviews for :tourId if nested)
   .get(reviewController.getAllReviews)
   // Protected & restricted route:
-  // 1. authController.protect verifies the user is logged in (attaches req.user)
-  // 2. authController.restrictTo('user') ensures only regular users (not admins or guides) can post reviews
-  // 3. reviewController.createReview saves the new review to MongoDB
+  // 1. authController.protect verifies the JWT & attaches req.user
+  // 2. authController.restrictTo('user') blocks admins/guides from posting reviews
+  // 3. reviewController.createReview fills missing tour/user IDs from params & req.user, then saves
   .post(
     authController.protect,
     authController.restrictTo('user'),
