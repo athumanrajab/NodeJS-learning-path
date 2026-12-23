@@ -1,5 +1,6 @@
 const dotenv = require('dotenv');
 const mongoose = require('mongoose');
+const path = require('path');
 
 // ============================================================================
 // UNCAUGHT EXCEPTION HANDLER (Synchronous Safety Net)
@@ -26,7 +27,21 @@ process.on('uncaughtException', (err) => {
 
 // Load variables from config.env and attach them to Node's global process.env object
 // (Must run BEFORE requiring './app' so all route/middleware files can access process.env)
-dotenv.config({ path: './config.env' });
+dotenv.config({ path: path.join(__dirname, 'config.env') });
+
+const requiredEnvVars = [
+  'DATABASE',
+  'DATABASE_USERNAME',
+  'DATABASE_PASSWORD',
+  'PORT',
+];
+const missingEnvVars = requiredEnvVars.filter((key) => !process.env[key]);
+
+if (missingEnvVars.length > 0) {
+  throw new Error(
+    `Missing required environment variables: ${missingEnvVars.join(', ')}. Create config.env from config.env.example and fill in your values.`,
+  );
+}
 
 const app = require('./app');
 
