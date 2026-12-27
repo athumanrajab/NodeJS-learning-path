@@ -2,6 +2,7 @@ const Tour = require('../models/tourModel');
 const APIFeatures = require('../utils/apiFeatures');
 const catchAsyncError = require('../utils/catchAsyncError');
 const AppError = require('../utils/appError');
+const factory = require('./handlerFactory');
 
 // // TODO: API aliases to implement for quick access
 // exports.getEasyTour = (req, res, next) => {
@@ -63,50 +64,53 @@ exports.getTour = catchAsyncError(async (req, res, next) => {
 });
 
 // TODO: Implementing CREATING new tour functionality
+exports.createTour = factory.createOne(Tour);
 // Create a new tour document in MongoDB (wrapped in catchAsyncError for automatic error forwarding)
-exports.createTour = catchAsyncError(async (req, res, next) => {
-  // Insert the incoming request body as a new Tour document (triggers schema validation & pre-save hooks)
-  const newTour = await Tour.create(req.body);
+// exports.createTour = catchAsyncError(async (req, res, next) => {
+//   // Insert the incoming request body as a new Tour document (triggers schema validation & pre-save hooks)
+//   const newTour = await Tour.create(req.body);
 
-  res.status(201).json({
-    status: 'success',
-    data: {
-      tour: newTour,
-    },
-  });
-});
+//   res.status(201).json({
+//     status: 'success',
+//     data: {
+//       tour: newTour,
+//     },
+//   });
+// });
 
 // TODO: Implementing UPDATING tour functionality
-exports.updateTour = catchAsyncError(async (req, res, next) => {
-  const tour = await Tour.findByIdAndUpdate(req.params.id, req.body, {
-    returnDocument: 'after', // Replaces deprecated 'new: true' in Mongoose 9
-    runValidators: true, //instructs Mongoose to run the applicable schema validators against the updated fields.
-  });
+exports.updateTour = factory.updateOne(Tour);
+// exports.updateTour = catchAsyncError(async (req, res, next) => {
+//   const tour = await Tour.findByIdAndUpdate(req.params.id, req.body, {
+//     returnDocument: 'after', // Replaces deprecated 'new: true' in Mongoose 9
+//     runValidators: true, //instructs Mongoose to run the applicable schema validators against the updated fields.
+//   });
 
-  if (!tour) {
-    return next(new AppError('No tour found with that ID', 404));
-  }
+//   if (!tour) {
+//     return next(new AppError('No tour found with that ID', 404));
+//   }
 
-  res.status(200).json({
-    status: 'success',
-    data: {
-      tour,
-    },
-  });
-});
+//   res.status(200).json({
+//     status: 'success',
+//     data: {
+//       tour,
+//     },
+//   });
+// });
 
 // TODO: Implementing DELETING tour functionality
-exports.deleteTour = catchAsyncError(async (req, res, next) => {
-  const tour = await Tour.findByIdAndDelete(req.params.id);
+exports.deleteTour = factory.deleteOne(Tour);
+// exports.deleteTour = catchAsyncError(async (req, res, next) => {
+//   const tour = await Tour.findByIdAndDelete(req.params.id);
 
-  if (!tour) {
-    return next(new AppError('No tour found with that ID', 404));
-  }
-  res.status(204).json({
-    status: 'success',
-    data: null,
-  });
-});
+//   if (!tour) {
+//     return next(new AppError('No tour found with that ID', 404));
+//   }
+//   res.status(204).json({
+//     status: 'success',
+//     data: null,
+//   });
+// });
 
 // TODO: Aggregation
 exports.getTourStats = catchAsyncError(async (req, res, next) => {

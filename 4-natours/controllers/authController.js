@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { promisify } = require('util');
 const jwt = require('jsonwebtoken');
 const { z } = require('zod');
+const mongoose = require('mongoose');
 const User = require('../models/userModel');
 const catchAsyncError = require('../utils/catchAsyncError');
 const AppError = require('../utils/appError');
@@ -339,7 +340,7 @@ exports.resetPassword = catchAsyncError(async (req, res, next) => {
   // Find a user with a matching reset token whose expiration timestamp is still in the future ($gt: Date.now())
   const user = await User.findOne({
     passwordResetToken: hashedToken,
-    passwordResetExpires: { $gt: Date.now() },
+    passwordResetExpires: mongoose.trusted({ $gt: Date.now() }),
   });
 
   // 2. If no user matches or the 10-minute window has passed, reject with 400 Bad Request
