@@ -1,5 +1,5 @@
 const Review = require('../models/reviewModel');
-const catchAsyncError = require('../utils/catchAsyncError');
+// const catchAsyncError = require('../utils/catchAsyncError');
 const factory = require('./handlerFactory');
 
 // ============================================================================
@@ -12,23 +12,24 @@ const factory = require('./handlerFactory');
 // (Note: Any pre(/^find/) query middleware in reviewModel.js—such as populating
 // 'tour' and 'user' references—runs automatically before Review.find() resolves.)
 // ============================================================================
-exports.getAllReviews = catchAsyncError(async (req, res, next) => {
-  // Build dynamic query filter: scope to a specific tour if :tourId exists in URL params
-  let filter = {};
-  if (req.params.tourId) filter = { tour: req.params.tourId };
+exports.getAllReviews = factory.getAll(Review);
+// exports.getAllReviews = catchAsyncError(async (req, res, next) => {
+//   // Build dynamic query filter: scope to a specific tour if :tourId exists in URL params
+//   let filter = {};
+//   if (req.params.tourId) filter = { tour: req.params.tourId };
 
-  // Query MongoDB using the filter (empty object matches all documents)
-  const reviews = await Review.find(filter);
+//   // Query MongoDB using the filter (empty object matches all documents)
+//   const reviews = await Review.find(filter);
 
-  // Send HTTP 200 (OK) with total review count and the array of review documents
-  res.status(200).json({
-    status: 'success',
-    results: reviews.length,
-    data: {
-      reviews,
-    },
-  });
-});
+//   // Send HTTP 200 (OK) with total review count and the array of review documents
+//   res.status(200).json({
+//     status: 'success',
+//     results: reviews.length,
+//     data: {
+//       reviews,
+//     },
+//   });
+// });
 
 exports.setTourAndUserId = (req, res, next) => {
   // Allow nested routes
@@ -63,4 +64,7 @@ exports.createReview = factory.createOne(Review);
 
 // Delete Review by using deleteOne from handlerFactory.js
 exports.deleteReview = factory.deleteOne(Review);
+
 exports.updateReview = factory.updateOne(Review);
+
+exports.getReview = factory.getOne(Review);

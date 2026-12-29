@@ -32,19 +32,20 @@ const filterBodyFields = (bodyObj, ...allowedFields) => {
 // (Note: Any pre(/^find/) query middleware on userSchema—such as filtering out
 // inactive users where active: false—runs automatically before User.find() executes.)
 // ============================================================================
-exports.getAllUsers = catchAsyncError(async (req, res, next) => {
-  // Query MongoDB for all matching user documents (password is excluded via select: false in schema)
-  const users = await User.find();
+exports.getAllUsers = factory.getAll(User);
+// exports.getAllUsers = catchAsyncError(async (req, res, next) => {
+//   // Query MongoDB for all matching user documents (password is excluded via select: false in schema)
+//   const users = await User.find();
 
-  // Send HTTP 200 (OK) with total count and the array of user documents
-  res.status(200).json({
-    status: 'success',
-    results: users.length,
-    data: {
-      users,
-    },
-  });
-});
+//   // Send HTTP 200 (OK) with total count and the array of user documents
+//   res.status(200).json({
+//     status: 'success',
+//     results: users.length,
+//     data: {
+//       users,
+//     },
+//   });
+// });
 
 // ============================================================================
 // TODO: UPDATE CURRENT USER PROFILE (updateMe)
@@ -105,18 +106,15 @@ exports.deleteMe = catchAsyncError(async (req, res, next) => {
   });
 });
 
-exports.getUser = (req, res) => {
-  res.status(500).json({
-    status: 'error',
-    message: 'This route is not yet defined',
-  });
-};
 exports.createUser = (req, res) => {
   res.status(500).json({
     status: 'error',
-    message: 'This route is not yet defined',
+    message: 'This route is not defined. Please use /signup instead!',
   });
 };
+
+exports.getUser = factory.getOne(User);
+
 exports.updateUser = factory.updateOne(User);
 
 exports.deleteUser = factory.deleteOne(User);

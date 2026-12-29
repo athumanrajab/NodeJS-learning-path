@@ -1,3 +1,5 @@
+const mongoose = require('mongoose');
+
 // TODO: Implementing a class for API features
 class APIFeatures {
   constructor(query, queryString) {
@@ -27,8 +29,19 @@ class APIFeatures {
     // For example, gte becomes $gte, gt becomes $gt, lte becomes $lte, and lt becomes $lt.
     queryStr = queryStr.replace(/\b(gte|gt|lte|lt)\b/, (match) => `$${match}`);
 
-    // Convert the modified JSON string back into a JavaScript object.
-    this.query = this.query.find(JSON.parse(queryStr));
+    // Convert the query JSON back into a filter containing MongoDB operators.
+    const filter = JSON.parse(queryStr);
+
+    // Trust validated field conditions so sanitizeFilter preserves operators
+    // such as $gte instead of wrapping them as equality values.
+    Object.keys(filter).forEach((key) => {
+      const value = filter[key];
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        filter[key] = mongoose.trusted(value);
+      }
+    });
+
+    this.query = this.query.find(filter);
 
     return this;
   }
