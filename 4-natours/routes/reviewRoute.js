@@ -3,7 +3,7 @@ const reviewController = require('../controllers/reviewController');
 const authController = require('../controllers/authController');
 
 // ============================================================================
-// REVIEW ROUTER (/api/v1/reviews)
+// TODO: REVIEW ROUTER (/api/v1/reviews)
 // Defines endpoints for reading and creating tour reviews.
 // ============================================================================
 
