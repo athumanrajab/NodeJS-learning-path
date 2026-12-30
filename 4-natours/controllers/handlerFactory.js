@@ -121,38 +121,6 @@ exports.getOne = (Model, populateOptions) =>
     });
   });
 
-exports.getAll = (Model) =>
-  catchAsyncError(async (req, res, next) => {
-    // TRICK: Allowed for nested routes
-    // Build dynamic query filter: scope to a specific tour if :tourId exists in URL params
-    let filter = {};
-    if (req.params.tourId) filter = { tour: req.params.tourId };
-
-    // Build the Mongoose query chain using the Zod-validated query object
-    // (Fallback to req.query if a route ever runs without validateTourQuery)
-    const features = new APIFeatures(
-      Model.find(filter),
-      req.validatedQuery || req.query,
-    )
-      .filter()
-      .sort()
-      .limitFields()
-      .paginate();
-
-    // Execute the final built query against MongoDB
-    const doc = await features.query;
-
-    // Send HTTP 200 (OK) response formatted according to the JSend specification
-    res.status(200).json({
-      status: 'success',
-      requestedAt: req.requestTime,
-      results: doc.length,
-      data: {
-        data: doc,
-      },
-    });
-  });
-
 // ============================================================================
 // TODO: FACTORY HANDLER: GET ALL DOCUMENTS (With Filtering, Sorting, Fields & Pagination)
 // ============================================================================
@@ -186,6 +154,10 @@ exports.getAll = (Model) =>
       .paginate();
 
     // 3. Execute the final chained query against MongoDB (triggers any pre(/^find/) hooks)
+
+    // NOTE: Use explain only for query-plan debugging; it returns plan details, not matching documents.
+    // const doc = await features.query.explain();
+
     const doc = await features.query;
 
     // 4. Send HTTP 200 (OK) with document count and results in JSend format

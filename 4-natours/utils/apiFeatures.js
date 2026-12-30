@@ -25,9 +25,9 @@ class APIFeatures {
     // Convert queryObj into a JSON string so we can modify the comparison operators.
     let queryStr = JSON.stringify(queryObj);
 
-    // Replace comparison operators with their corresponding MongoDB operators.
-    // For example, gte becomes $gte, gt becomes $gt, lte becomes $lte, and lt becomes $lt.
-    queryStr = queryStr.replace(/\b(gte|gt|lte|lt)\b/, (match) => `$${match}`);
+    // Convert every supported comparison operator, including those on multiple fields,
+    // to its MongoDB equivalent (e.g., gte becomes $gte).
+    queryStr = queryStr.replace(/\b(gte|gt|lte|lt)\b/g, (match) => `$${match}`);
 
     // Convert the query JSON back into a filter containing MongoDB operators.
     const filter = JSON.parse(queryStr);

@@ -1,21 +1,22 @@
 /*
-  This script is used to import sample tour data from a JSON file into
-  the MongoDB database or delete all existing tour data.
+  This script imports sample tours, users, and reviews into MongoDB or deletes
+  their existing documents.
 
   Usage (run from the project root directory):
 
     Import data:  node dev-data/data/import-dev-data.js --import
     Delete data:  node dev-data/data/import-dev-data.js --delete
 
-  Note: The script connects to the MongoDB database using credentials
-  defined in config.env. The --delete command removes ALL tour documents
-  from the tours collection.
+  Note: The script connects to MongoDB using credentials defined in config.env.
+  The --delete command removes all tour, user, and review documents.
 */
 
 const fs = require('fs');
 const dotenv = require('dotenv');
 const mongoose = require('mongoose');
 const Tour = require('../../models/tourModel');
+const User = require('../../models/userModel');
+const Review = require('../../models/reviewModel');
 
 dotenv.config({ path: './config.env' });
 
@@ -33,14 +34,17 @@ mongoose
 
 // NOTE: Read the json file
 const tours = JSON.parse(fs.readFileSync(`${__dirname}/tours.json`, 'utf-8'));
+const users = JSON.parse(fs.readFileSync(`${__dirname}/users.json`, 'utf-8'));
+const reviews = JSON.parse(
+  fs.readFileSync(`${__dirname}/reviews.json`, 'utf-8'),
+);
 
-// NOTE: Import data into the DB
-// Tour.create(tours) inserts multiple tour documents into the database.
-// It accepts an array of objects and creates a document for each object.
-// If successful, it logs a success message; otherwise, it catches and logs the error.
+// Import parent records first so review references can point to existing tours and users.
 const importData = async () => {
   try {
     await Tour.create(tours);
+    await User.create(users);
+    await Review.create(reviews);
     console.log('Data successfully loaded!');
   } catch (error) {
     console.log(error);
@@ -48,13 +52,12 @@ const importData = async () => {
   process.exit();
 };
 
-// NOTE: Delete all data from DB
-// Tour.deleteMany() deletes all documents from the tours collection.
-// Since no filter is provided, every document in the collection is deleted.
-// If successful, it logs a success message; otherwise, it catches and logs the error.
+// Clear all three collections so the development dataset can be reset.
 const deleteData = async () => {
   try {
     await Tour.deleteMany();
+    await User.deleteMany();
+    await Review.deleteMany();
     console.log('Data successfully deleted!');
   } catch (error) {
     console.log(error);
@@ -76,7 +79,7 @@ if (process.argv[2] === '--import') {
 }
 
 // Displays all command-line arguments passed to the Node.js process.
-console.log(process.argv);
+// console.log(process.argv);
 
 /*
 Example:

@@ -141,6 +141,28 @@ const tourSchema = new mongoose.Schema(
 );
 
 // ============================================================================
+// TODO: SCHEMA INDEXES (Query Performance Optimization)
+// ============================================================================
+// Indexes store sorted B-tree references to documents outside the collection,
+// allowing MongoDB to avoid slow full-collection scans (COLLSCAN) in favor of
+// fast index scans (IXSCAN) on frequently queried fields.
+//
+// ⚠️ Trade-off: Each index speeds up reads, but consumes RAM/disk and adds
+// slight overhead to write operations (create/update/delete) because MongoDB
+// must update the index alongside the document. Only index high-read fields!
+
+// 1. Compound Index: speeds up combined price + ratingsAverage queries
+//    (e.g., GET /tours?price[lt]=1000&ratingsAverage[gte]=4.7)
+//    Note: Because `price` is the leading prefix field, MongoDB can ALSO reuse
+//    this index for standalone `price` queries, though NOT for standalone
+//    `ratingsAverage` queries (1 = ascending, -1 = descending).
+tourSchema.index({ price: 1, ratingsAverage: 1 });
+
+// 2. Single-Field Index: speeds up lookups by URL-friendly `slug`
+//    (e.g., GET /tours/:slug on tour detail pages)
+tourSchema.index({ slug: 1 });
+
+// ============================================================================
 // NOTE: Virtual property:
 // TODO: VIRTUAL POPULATE
 // ============================================================================

@@ -14,6 +14,16 @@ const AppError = require('./appError');
 const numericString = z.string().regex(/^-?\d+(?:\.\d+)?$/); // Matches integers or decimals (e.g., '5', '4.5', '-10')
 const positiveIntString = z.string().regex(/^[1-9]\d*$/); // Matches positive whole numbers >= 1 (e.g., '1', '10')
 
+// Whitelist range operators shared by numeric tour filters.
+const comparisonFilter = z
+  .object({
+    gte: numericString.optional(),
+    gt: numericString.optional(),
+    lte: numericString.optional(),
+    lt: numericString.optional(),
+  })
+  .strict();
+
 // Define the exact shape of permitted query parameters on GET /api/v1/tours
 const tourQuerySchema = z
   .object({
@@ -29,15 +39,13 @@ const tourQuerySchema = z
     difficulty: z.enum(['easy', 'medium', 'difficult']).optional(),
 
     // Nested comparison object (e.g., ?duration[gte]=5) — .strict() blocks unknown operators like $where
-    duration: z
-      .object({
-        gte: numericString.optional(),
-        gt: numericString.optional(),
-        lte: numericString.optional(),
-        lt: numericString.optional(),
-      })
-      .strict()
-      .optional(),
+    duration: comparisonFilter.optional(),
+
+    // Accept either an exact numeric value or a range filter.
+    price: z.union([numericString, comparisonFilter]).optional(),
+
+    // Support the same exact and range filtering for average ratings.
+    ratingsAverage: z.union([numericString, comparisonFilter]).optional(),
   })
   // Reject any unrecognized query parameter names not defined in this schema
   .strict();
