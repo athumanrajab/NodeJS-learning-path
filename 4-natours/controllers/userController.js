@@ -47,6 +47,13 @@ exports.getAllUsers = factory.getAll(User);
 //   });
 // });
 
+// Reuse getUser for /me by copying the authenticated user's ID into the route params.
+exports.getMe = (req, res, next) => {
+  req.params.id = req.user.id;
+
+  next();
+};
+
 // ============================================================================
 // TODO: UPDATE CURRENT USER PROFILE (updateMe)
 // Allows a logged-in user to update their own non-sensitive account details

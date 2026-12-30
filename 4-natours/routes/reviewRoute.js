@@ -19,6 +19,9 @@ const authController = require('../controllers/authController');
 //   - GET / POST /api/v1/tours/:tourId/reviews   (req.params.tourId is populated)
 const router = express.Router({ mergeParams: true });
 
+// Require authentication for all review endpoints mounted on this router.
+router.use(authController.protect);
+
 // ============================================================================
 // TODO: REVIEW ROUTES (Handles Both Standalone & Nested Tour Review Endpoints)
 // ============================================================================
@@ -34,7 +37,6 @@ router
   // 2. authController.restrictTo('user') blocks admins/guides from posting reviews
   // 3. reviewController.createReview fills missing tour/user IDs from params & req.user, then saves
   .post(
-    authController.protect,
     authController.restrictTo('user'),
     reviewController.setTourAndUserId,
     reviewController.createReview,
@@ -43,7 +45,14 @@ router
 router
   .route('/:id')
   .get(reviewController.getReview)
-  .patch(reviewController.updateReview)
-  .delete(reviewController.deleteReview);
+  // Only regular users and admins may modify or delete reviews.
+  .patch(
+    authController.restrictTo('user', 'admin'),
+    reviewController.updateReview,
+  )
+  .delete(
+    authController.restrictTo('user', 'admin'),
+    reviewController.deleteReview,
+  );
 
 module.exports = router;
